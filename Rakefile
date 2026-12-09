@@ -132,7 +132,8 @@ def apex_page(url, cookie = nil)
   uri = URI(url)
   request = Net::HTTP::Get.new(uri)
   request["Cookie"] = cookie if cookie
-  response = Net::HTTP.start(uri.host, uri.port, use_ssl: true) do |http|
+  response = Net::HTTP.start(uri.host, uri.port, use_ssl: true,
+                             open_timeout: 30, read_timeout: 60) do |http|
     http.request(request)
   end
   [response.body, response["set-cookie"] || cookie]
