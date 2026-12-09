@@ -153,20 +153,28 @@ def apex_links(page, url, items)
   end.uniq
 end
 
+# The pages of one register read in the session the register minted: the
+# active view with the address it was read at, the disbanded view with the
+# address it was read at where the register stated the link to it, and the
+# cookie the session carries, which every page read in the session threads
+ApexRegisterPages = Struct.new(:listing, :address, :disbanded,
+                               :disbanded_address, :cookie)
+
 # The pages of one register: its active view, as the published listing or the
 # file that holds it, and the disbanded view, read by the link the listing
-# states in the session it minted it in
+# states in the session it minted it in. The session the listing minted is
+# returned with the pages: the record and the structure pages of a body are
+# read in it too, so a run threads the cookie the register set to every page
+# it reads
 def apex_register_pages(register, url)
   source = url || register[:feed_url]
-  listing, cookie = if URI(source).scheme
-                      apex_page(source)
-                    else
-                      [feed_content(source), nil]
-                    end
+  listing, cookie =
+    URI(source).scheme ? apex_page(source) : [feed_content(source), nil]
+  address = URI(source).scheme ? source : register[:feed_url]
   link = cookie &&
-    apex_links(listing, source, %w[FSP_DISB,FSP_LANG_ID:YES]).first
-  disbanded = link && apex_page(link, cookie).first
-  [listing, disbanded]
+    apex_links(listing, address, %w[FSP_DISB,FSP_LANG_ID:YES]).first
+  disbanded, cookie = link ? apex_page(link, cookie) : [nil, cookie]
+  ApexRegisterPages.new(listing, address, disbanded, link, cookie)
 end
 
 desc "Parse the CEN and CENELEC APEX registers of technical bodies into unit " \
@@ -177,7 +185,9 @@ desc "Parse the CEN and CENELEC APEX registers of technical bodies into unit " \
      "per unit into. Each register's disbanded view is read by the link the " \
      "register states, in the session the register minted it in, so a file " \
      "states none of it. The scope and the secretariat of a body and the " \
-     "bodies under it are stated per body, so a run reads none"
+     "bodies under it are stated per body, so a run reads each body's record " \
+     "and structure page by the checksummed link the register's pages state " \
+     "for it, in the session the register minted"
 task "gather:cen", %i[url previous out] do |_t, args|
   require "relaton/org"
   require "moxml"
@@ -188,44 +198,78 @@ task "gather:cen", %i[url previous out] do |_t, args|
   previous = args[:previous] ? records_in(args[:previous]) : []
   at = Time.now.utc.iso8601
   units = parser::REGISTERS.keys.flat_map do |body|
-    listing, disbanded =
-      apex_register_pages(parser::REGISTERS.fetch(body),
-                          body == "cen" ? args[:url] : nil)
-    parsed = parser.parse(listing, at: at, body: body,
-                                   disbanded: disbanded, previous: previous)
     register = parser::REGISTERS.fetch(body)
+    pages = apex_register_pages(register, body == "cen" ? args[:url] : nil)
+    parsed = parser.parse(pages.listing, at: at, body: body,
+                                         disbanded: pages.disbanded,
+                                         previous: previous)
     ids = parsed.filter_map do |unit|
       identifier = unit.identifiers.find { |i| i.scheme == "#{body}-org-id" }
       identifier.notation[/\A\d+\z/] && identifier.notation
     end
     records = {}
     structures = {}
+    record_links = apex_record_links(register, pages)
+    @cen_cookie = pages.cookie
     ids.each do |id|
+      link = record_links[id]
+      next unless link
+
       sleep CEN_DELAY
-      page, @cen_cookie = apex_record_page(register, id, @cen_cookie)
-      records[id] = page
+      record, @cen_cookie = apex_page(link, @cen_cookie)
+      records[id] = record
+      structure_link = apex_body_link(record, link,
+                                      apex_page_path(register[:structure_url]),
+                                      id)
+      next unless structure_link
+
       sleep CEN_DELAY
-      page, @cen_cookie = apex_structure_page(register, id, @cen_cookie)
-      structures[id] = page
+      structure, @cen_cookie = apex_page(structure_link, @cen_cookie)
+      structures[id] = structure
     end
-    parser.parse(listing, at: at, body: body, disbanded: disbanded,
-                           previous: previous, records: records,
-                           structures: structures)
+    parser.parse(pages.listing, at: at, body: body,
+                                disbanded: pages.disbanded,
+                                previous: previous, records: records,
+                                structures: structures)
   end
   written = parser.write(units, args[:out]).length
   puts "Wrote #{written} unit records to #{args[:out]}"
 end
 
-# The record page of one body of a register, read in the session a previous
-# read minted
-def apex_record_page(register, id, cookie)
-  apex_page(format(register[:record_url], id: id), cookie)
+# The f?p path a register states one of its pages under, which the links a
+# page states to that page carry
+def apex_page_path(template)
+  template[/f\?p=\d+:\d+::/]
 end
 
-# The structure page of one body of a register, read in the session a
-# previous read minted
-def apex_structure_page(register, id, cookie)
-  apex_page(format(register[:structure_url], id: id), cookie)
+# The checksummed link a page states to one body's page of a register, by the
+# path the register states that page under and the FSP_ORG_ID it addresses
+# the body by: an APEX link carries a checksum of the session it was minted
+# in, so it is followed as the page states it and never built
+def apex_body_link(page, url, path, id)
+  Moxml.new.parse_html(page).xpath("//a[@href]").filter_map do |link|
+    href = link["href"]
+    stated = href[/FSP_ORG_ID(?:,FSP_LANG_ID)?:(\d+)/, 1]
+    next unless href.include?(path) && stated == id
+
+    URI.join(url, href).to_s
+  end.uniq.first
+end
+
+# The checksummed record-page link of each body the pages of a register
+# state, by the FSP_ORG_ID the register addresses it by: the active view
+# states one for the bodies it lists, the disbanded view for the bodies it
+# holds
+def apex_record_links(register, pages)
+  path = apex_page_path(register[:record_url])
+  [[pages.listing, pages.address], [pages.disbanded, pages.disbanded_address]]
+    .filter_map { |(view, url)| [apex_links(view, url, [path]), url] if view }
+    .each_with_object({}) do |(links, url), record_links|
+      links.each do |link|
+        id = link[/FSP_ORG_ID(?:,FSP_LANG_ID)?:(\d+)/, 1]
+        record_links[id] ||= link
+      end
+    end
 end
 
 # The pages of the public listing's AJAX result, each naming the next by the
