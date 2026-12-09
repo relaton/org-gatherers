@@ -538,9 +538,9 @@ module Relaton
           def structure_row_unit_of(acronym, kind, party, group, page)
             row = row_of(slug_of(acronym), kind, page)
             designate(row, acronym, page, key: kind)
-            structure_parents_of(row, acronym, kind,
-                                 kind == QUESTION_LETTERS ? slug_of(party) : group,
-                                 page)
+            under = kind == QUESTION_LETTERS ? slug_of(party) : group
+            under = slug_of(group_parameter_of(page)) if under.to_s.empty?
+            structure_parents_of(row, acronym, kind, under, page)
             row
           end
 
