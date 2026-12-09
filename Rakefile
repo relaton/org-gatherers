@@ -128,6 +128,8 @@ end
 # A page of an Oracle APEX application, read in the session a cookie names, and
 # the session the response set: the pages a page links to carry a checksum of
 # the session their links were minted in, so a run reads them in one session
+CEN_DELAY = 1
+
 def apex_page(url, cookie = nil)
   uri = URI(url)
   request = Net::HTTP::Get.new(uri)
@@ -185,20 +187,45 @@ task "gather:cen", %i[url previous out] do |_t, args|
   parser = Relaton::Org::Gatherers::Cen
   previous = args[:previous] ? records_in(args[:previous]) : []
   at = Time.now.utc.iso8601
-  read = parser::REGISTERS.keys.map do |body|
+  units = parser::REGISTERS.keys.flat_map do |body|
     listing, disbanded =
       apex_register_pages(parser::REGISTERS.fetch(body),
                           body == "cen" ? args[:url] : nil)
     parsed = parser.parse(listing, at: at, body: body,
                                    disbanded: disbanded, previous: previous)
-    [body, parsed]
+    register = parser::REGISTERS.fetch(body)
+    ids = parsed.filter_map do |unit|
+      identifier = unit.identifiers.find { |i| i.scheme == "#{body}-org-id" }
+      identifier.notation[/\A\d+\z/] && identifier.notation
+    end
+    records = {}
+    structures = {}
+    ids.each do |id|
+      sleep CEN_DELAY
+      page, @cen_cookie = apex_record_page(register, id, @cen_cookie)
+      records[id] = page
+      sleep CEN_DELAY
+      page, @cen_cookie = apex_structure_page(register, id, @cen_cookie)
+      structures[id] = page
+    end
+    parser.parse(listing, at: at, body: body, disbanded: disbanded,
+                           previous: previous, records: records,
+                           structures: structures)
   end
-  units = read.flat_map(&:last)
   written = parser.write(units, args[:out]).length
-  bodies = read.map do |body, parsed|
-    "#{parsed.length} of the #{body} register"
-  end.join(" and ")
-  puts "Read #{bodies}, wrote #{written} unit records to #{args[:out]}"
+  puts "Wrote #{written} unit records to #{args[:out]}"
+end
+
+# The record page of one body of a register, read in the session a previous
+# read minted
+def apex_record_page(register, id, cookie)
+  apex_page(format(register[:record_url], id: id), cookie)
+end
+
+# The structure page of one body of a register, read in the session a
+# previous read minted
+def apex_structure_page(register, id, cookie)
+  apex_page(format(register[:structure_url], id: id), cookie)
 end
 
 # The pages of the public listing's AJAX result, each naming the next by the
