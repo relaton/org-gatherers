@@ -8,4 +8,6 @@ group :development do
   gem "rake"
   gem "rspec"
   gem "rspec-its"
+  gem "rubocop"
+  gem "rubocop-performance"
 end
