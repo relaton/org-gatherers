@@ -926,8 +926,8 @@ module Relaton
           # The study group the address of a structure page states, "SG21" of
           # sgstructure.aspx?Group=21
           def group_parameter_of(page)
-            stated = page.url.to_s[/[?&]Group=(\d+)/]
-            stated && "SG#{stated[1]}"
+            stated = page.url.to_s[/[?&]Group=(\d+)/, 1]
+            stated && "SG#{stated}"
           end
 
           # A study group a joint notation names, by the number it states
