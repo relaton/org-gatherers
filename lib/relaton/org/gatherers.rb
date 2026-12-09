@@ -15,8 +15,7 @@ module Relaton
       autoload :Itu, "relaton/org/gatherers/itu"
       autoload :ThreeGpp, "relaton/org/gatherers/three_gpp"
       autoload :Ogc, "relaton/org/gatherers/ogc"
-      autoload :Bipm, "relaton/org/gatherers/bipm"
-      autoload :Cie, "relaton/org/gatherers/cie"
+      autoload :Iec, "relaton/org/gatherers/iec"
       autoload :W3c, "relaton/org/gatherers/w3c"
       autoload :Etsi, "relaton/org/gatherers/etsi"
       autoload :Oasis, "relaton/org/gatherers/oasis"
@@ -25,6 +24,8 @@ module Relaton
       autoload :Ieee, "relaton/org/gatherers/ieee"
       autoload :Ecss, "relaton/org/gatherers/ecss"
       autoload :Un, "relaton/org/gatherers/un"
+      autoload :SnapshotRule, "relaton/org/gatherers/snapshot_rule"
+      autoload :Provenance, "relaton/org/gatherers/provenance"
     end
   end
 end
