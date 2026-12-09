@@ -1,0 +1,22 @@
+= The organizational gatherers of relaton
+
+This repository gathers the organizational structures of the standards bodies the register of relaton serves. Each gatherer reads what one body publishes — the register it serves as a feed, the pages that state its structure, the dataset it releases — and writes one unit record per unit the body holds, with the source of every fact stamped where the record states it. The unit records feed the converters of the relaton gem, which write the vProfile documents the register serves (https://github.com/relaton/data-sdo-metadata[relaton/data-sdo-metadata]).
+
+The gatherers carry the reading and nothing else: the fetching, the session handling, the shapes of the pages and feeds. They carry no research and no invention. What a body does not publish, the gatherer does not state. What a body states of persons — the officers, the chairs, the holders of posts — the gatherer does not carry: the register holds no personal names.
+
+The record schema and the vocabulary the records speak — the kinds and the exclusions each body's terms map to — are code of the relaton gem (https://github.com/relaton/relaton[relaton/relaton]), as are the converters, the validator and the site.
+
+== Running a gatherer
+
+Each gatherer is a rake task that takes the address of what the body publishes, the directory of the previous snapshot's records, and the directory to write the records into:
+
+----
+rake "gather:iso[,,iso]"
+rake "gather:w3c[,,w3c]"
+----
+
+The records are one YAML file per unit. A run that no longer finds a unit the previous snapshot held keeps its record, concluded by the snapshot that first missed it; nothing a body states is rewritten by an inference.
+
+== Adding a gatherer
+
+A gatherer is one module of Relaton::Org::Gatherers with the body's reading in it, its rows in the kinds and exclusions schemes of the gem, its rake task, and a spec suite that runs from the fixtures it commits — the snapshots of what the body published, so the suite runs offline and the shapes of the pages are pinned.
