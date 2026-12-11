@@ -534,12 +534,14 @@ module Relaton
 
           # The row of the unit a structure table states in one of its rows,
           # keyed from its designation as the working parties and the questions
-          # are
+          # are. A question the structure lists under no working party takes
+          # the study group the address of the page states, keyed as the
+          # register keys it — the address states a one-digit group padded
           def structure_row_unit_of(acronym, kind, party, group, page)
             row = row_of(slug_of(acronym), kind, page)
             designate(row, acronym, page, key: kind)
             under = kind == QUESTION_LETTERS ? slug_of(party) : group
-            under = slug_of(group_parameter_of(page)) if under.to_s.empty?
+            under = study_group_of(group_parameter_of(page)) if under.to_s.empty?
             structure_parents_of(row, acronym, kind, under, page)
             row
           end
@@ -1047,6 +1049,7 @@ module Relaton
           end
 
           def parent(row, slug, page)
+            return if slug.to_s.empty?
             return if row.parents.any? { |entry| entry[:slug] == slug }
 
             row.parents << { slug: slug, source: source_of(page) }

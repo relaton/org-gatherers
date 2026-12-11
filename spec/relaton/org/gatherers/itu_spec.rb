@@ -8,7 +8,8 @@ require "tmpdir"
 # study group, the two pages that state a merger, the focus groups in operation
 # and three that completed their activities, and for ITU-R the study groups
 # page,
-# the page of one study group and the Disbanded Groups page.
+# the page of one study group and the Disbanded Groups page. The structures of
+# study groups 21 and 5 are the pages ITU published on 2026-12-11.
 ITU_AT = "2026-12-05".freeze
 ITU_EARLIER = "2026-11-05".freeze
 
@@ -37,6 +38,8 @@ describe Relaton::Org::Gatherers::Itu do
            "itu-t-sgstructure-20-2025-2028.html"),
       page("#{ITU_LISTS}/sgstructure.aspx?Group=21&Period=18",
            "itu-t-sgstructure-21-2025-2028.html"),
+      page("#{ITU_LISTS}/sgstructure.aspx?Group=05&Period=18",
+           "itu-t-sgstructure-05-2025-2028.html"),
     ]
   end
   let(:pages) do
@@ -94,8 +97,8 @@ describe Relaton::Org::Gatherers::Itu do
   end
 
   it "states one record per unit the pages state, in one register" do
-    expect(units.length).to eq(46)
-    expect(units.map(&:id).uniq.length).to eq(46)
+    expect(units.length).to eq(50)
+    expect(units.map(&:id).uniq.length).to eq(50)
     expect(units.map(&:id)).to all(start_with("https://relaton.org/units/itu-t/"))
   end
 
@@ -172,6 +175,15 @@ describe Relaton::Org::Gatherers::Itu do
       .to eq(["https://relaton.org/units/itu-t/sg15"])
     expect(unit_of(units, "Q2/15").parents.map { |parent| parent.unit&.ref })
       .to eq(["https://relaton.org/units/itu-t/wp1-15"])
+  end
+
+  it "states a question's parent as the study group the address of the page " \
+     "states, where the structure lists it under no working party, keyed as " \
+     "the register keys the study group where the address pads its number" do
+    expect(unit_of(units, "Q0/21").parents.map { |parent| parent.unit&.ref })
+      .to eq(["https://relaton.org/units/itu-t/sg21"])
+    expect(unit_of(units, "Q8/5").parents.map { |parent| parent.unit&.ref })
+      .to eq(["https://relaton.org/units/itu-t/sg5"])
   end
 
   it "states a study group's parent as its sector, held as an organization" do
@@ -310,7 +322,7 @@ describe Relaton::Org::Gatherers::Itu do
     snapshot = parser::Snapshot.new(pages, at: ITU_AT, sector: "itu-t")
     expect(snapshot.set_aside).to eq(
       ["Regional groups", "Regional groups", "Focus Groups", "PLEN",
-       "Focus Groups", "Other groups under SG21"],
+       "Focus Groups", "Other groups under SG21", "PLEN"],
     )
     expect(units.map { |unit| unit.id.split("/").last })
       .not_to include("plen", "regional-groups", "focus-groups")
