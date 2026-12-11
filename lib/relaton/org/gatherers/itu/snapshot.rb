@@ -61,6 +61,10 @@ module Relaton
           # group it is of (SG15RG-AFR) and a joint group the study groups it
           # coordinates where it names them
           STUDY_GROUPS_IN_DESIGNATION = /SG(\d+)/
+          # The study group a question's own notation states: the ITU
+          # numbering writes the question number and its study group -
+          # Q0/21 is SG 21's Question 0
+          QUESTION_GROUP_NUMBER = /\A\s*Q(?:uestion)?\s*\d+\s*\/\s*(\d+)\s*\z/i
 
           # The shared concepts of the kinds a structure table states a unit of
           # the study groups its designation names, and of the sector where it
@@ -541,7 +545,15 @@ module Relaton
             row = row_of(slug_of(acronym), kind, page)
             designate(row, acronym, page, key: kind)
             under = kind == QUESTION_LETTERS ? slug_of(party) : group
-            under = study_group_of(group_parameter_of(page)) if under.to_s.empty?
+            if under.to_s.empty?
+              # The page's own address states the study group; where the
+              # address the fetch ended at carries no Group parameter (a
+              # redirect strips one), the question's own notation still
+              # names it - the ITU numbering states the group in the
+              # question (#790)
+              under = study_group_of(group_parameter_of(page)) ||
+                      question_group_of(acronym)
+            end
             structure_parents_of(row, acronym, kind, under, page)
             row
           end
@@ -923,6 +935,13 @@ module Relaton
             group = study_group_of(heading) ||
                     study_group_of(group_parameter_of(page))
             kind == STUDY_GROUP_KIND || group.nil? ? SECTOR : group
+          end
+
+          # The study group a question's own notation states, "sg21" of
+          # "Q0/21"
+          def question_group_of(acronym)
+            stated = acronym.to_s.match(QUESTION_GROUP_NUMBER)
+            stated && format(STUDY_GROUP, number: stated[1].to_i)
           end
 
           # The study group the address of a structure page states, "SG21" of

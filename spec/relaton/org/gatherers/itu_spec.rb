@@ -186,6 +186,17 @@ describe Relaton::Org::Gatherers::Itu do
       .to eq(["https://relaton.org/units/itu-t/sg5"])
   end
 
+  it "states a question's parent as the study group its own notation names, " \
+     "where the address the fetch ended at carries no Group parameter (#790)" do
+    stripped = { index: [], structures: [page("#{ITU_LISTS}/sgstructure.aspx?Period=18",
+                                                "itu-t-sgstructure-21-2025-2028.html")],
+                 managements: [], mandates: [], histories: [], focus_groups: [],
+                 concluded: [] }
+    units = parser.parse(stripped, at: ITU_AT, sector: "itu-t")
+    expect(unit_of(units, "Q0/21").parents.map { |parent| parent.unit&.ref })
+      .to eq(["https://relaton.org/units/itu-t/sg21"])
+  end
+
   it "states a study group's parent as its sector, held as an organization" do
     parent = unit_of(units, "SG21").parents.first
     expect(parent.unit).to be_nil
