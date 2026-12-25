@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
-require "cgi"
+# The post content is decoded with the relaton gem's own decoder: CGI keeps
+# class variables and a non-shareable escape table, which raise
+# Ractor::IsolationError in a non-main Ractor (relaton#902, relaton#904).
+require "relaton/core/escape"
 require "date"
 
 module Relaton
@@ -184,7 +187,7 @@ module Relaton
           # in is dropped, and the entities it writes are read as the
           # characters they name
           def prose
-            CGI.unescapeHTML(row["content"]["rendered"].gsub(/<[^>]+>/, " "))
+            Relaton::Core::Escape.unescape_html(row["content"]["rendered"].gsub(/<[^>]+>/, " "))
           end
 
           # The shared value a scheme gives a value of the register, and the
